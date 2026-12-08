@@ -14,6 +14,7 @@
         version = "0.1.0";
         src = self;
         propagatedBuildInputs = with pkgs.python3Packages; [
+          dbus-python
           psutil
           pyqt6
         ];
@@ -24,6 +25,7 @@
       devShells.${system}.default = pkgs.mkShell {
         buildInputs = [
           (pkgs.python3.withPackages (p: with p; [
+            dbus-python
             psutil
             pyqt6
           ]))

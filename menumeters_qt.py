@@ -7,17 +7,17 @@ import time
 import psutil
 from PyQt6.QtCore import QPointF, Qt, QTimer
 from PyQt6.QtGui import (
-    QAction,
     QColor,
     QColorConstants,
     QFont,
-    QIcon,
+    QGuiApplication,
+    QImage,
     QPainter,
-    QPixmap,
     QPolygonF,
     QTransform,
 )
-from PyQt6.QtWidgets import QApplication, QMenu, QSystemTrayIcon
+
+from menumeters_sni import StatusNotifierItem
 
 
 def format_bytes(bytes):
@@ -181,38 +181,29 @@ class Overlay:
 
 
 class TrayIcon:
-    def __init__(self, width, height, painter, menuitems, tooltip):
+    def __init__(self, item_id, width, height, painter, menuitems, tooltip):
         self.width = width
         self.height = height
         self.painter = painter
-        self.menuitems = menuitems
 
-        self.tray = QSystemTrayIcon()
-        self.pixmap = QPixmap(self.width, self.height)
-
-        self.right_menu = QMenu()
-        for text in self.menuitems():
-            self.right_menu.addAction(text)
-        self.right_menu.addSeparator()
-        action = QAction("Exit", self.right_menu)
-        action.triggered.connect(lambda: QApplication.exit(0))
-        self.right_menu.addAction(action)
-        self.tray.setContextMenu(self.right_menu)
-        self.tray.setToolTip(tooltip)
+        self.tray = StatusNotifierItem(
+            item_id,
+            f"MenuMeters {tooltip}",
+            tooltip,
+            menuitems,
+            [("Exit", lambda: QGuiApplication.exit(0))],
+        )
 
         self.update()
-        self.tray.show()
 
     def update(self):
-        self.pixmap.fill(QColorConstants.Transparent)
-        with QPainter(self.pixmap) as painter:
+        image = QImage(self.width, self.height, QImage.Format.Format_ARGB32)
+        image.fill(QColorConstants.Transparent)
+        with QPainter(image) as painter:
             painter.setRenderHints(QPainter.RenderHint.Antialiasing)
             self.painter.paint(painter, self.width, self.height)
-        self.tray.setIcon(QIcon(self.pixmap))
-
-        for text, action in zip(self.menuitems(), self.right_menu.actions()):
-            action.setText(text)
-            action.setEnabled(False)
+        self.tray.set_image(image)
+        self.tray.refresh_menu()
 
 
 def config():
@@ -305,6 +296,7 @@ def config():
     }
 
     cpu_icon = TrayIcon(
+        "menumeters-cpu",
         *SIZE,
         Overlay(
             Text(lambda: "", **symbol_format),
@@ -314,6 +306,7 @@ def config():
         "CPU",
     )
     mem_icon = TrayIcon(
+        "menumeters-memory",
         *SIZE,
         Overlay(
             Text(lambda: "", **symbol_format),
@@ -323,6 +316,7 @@ def config():
         "Memory",
     )
     disk_icon = TrayIcon(
+        "menumeters-disk",
         *SIZE,
         Overlay(
             Text(lambda: "", **symbol_format),
@@ -335,18 +329,21 @@ def config():
         "Disk",
     )
     disk_rate = TrayIcon(
+        "menumeters-disk-rate",
         *SIZE,
         VSplit(sampled_text(disk_r, **text_rate), sampled_text(disk_w, **text_rate)),
         disk_menu,
         "Disk",
     )
     disk_units = TrayIcon(
+        "menumeters-disk-units",
         *SIZE,
         VSplit(sampled_text(disk_r, **text_units), sampled_text(disk_w, **text_units)),
         disk_menu,
         "Disk",
     )
     net_icon = TrayIcon(
+        "menumeters-network",
         *SIZE,
         Overlay(
             Text(lambda: "󰛳", **symbol_format),
@@ -359,12 +356,14 @@ def config():
         "Network",
     )
     net_rate = TrayIcon(
+        "menumeters-network-rate",
         *SIZE,
         VSplit(sampled_text(net_ul, **text_rate), sampled_text(net_dl, **text_rate)),
         net_menu,
         "Network",
     )
     net_units = TrayIcon(
+        "menumeters-network-units",
         *SIZE,
         VSplit(
             sampled_text(net_ul, **text_units),
@@ -396,7 +395,7 @@ def config():
 
 
 def main():
-    app = QApplication(sys.argv)
+    app = QGuiApplication(sys.argv)
     icons, samplers = config()
     sys.exit(app.exec())
 

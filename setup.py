@@ -9,7 +9,9 @@ setuptools.setup(
     author="tomKPZ",
     license="GPLv3",
     python_requires=">=3.10",
+    py_modules=["menumeters_qt", "menumeters_sni"],
     install_requires=[
+        "dbus-python",
         "psutil",
         "PyQt6",
     ],
